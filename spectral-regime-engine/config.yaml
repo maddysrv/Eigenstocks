@@ -1,7 +1,7 @@
 # All experiment settings live here so every number in the writeup is reproducible.
 seed: 42
 data:
-  source: synthetic          # "synthetic" or "csv"
+  source: csv                # "synthetic" or "csv"
   csv_path: data/prices.csv  # wide CSV: Date index, one column per ticker
   n_assets: 60
   n_days: 2500
