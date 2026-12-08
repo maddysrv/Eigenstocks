@@ -1,0 +1,13 @@
+# All experiment settings live here so every number in the writeup is reproducible.
+seed: 42
+data:
+  source: synthetic          # "synthetic" or "csv"
+  csv_path: data/prices.csv  # wide CSV: Date index, one column per ticker
+  n_assets: 60
+  n_days: 2500
+estimation_window: 252       # trading days used to estimate covariance
+rebalance_every: 21          # trading days (~monthly)
+cost_bps: 5                  # one-way cost per unit turnover
+regime:
+  short_window: 60
+  stress_quantile: 0.90      # fixed in advance: stress = above trailing 90th pct
