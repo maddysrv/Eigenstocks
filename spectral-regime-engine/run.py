@@ -4,7 +4,7 @@ from src.data import load_returns, make_synthetic
 from src.spectral import *
 from src.regimes import rolling_indicators, stress_flag
 from src.denoise import mp_edge
-from src.backtest import walk_forward
+from src.backtest import walk_forward, vol_calibration
 
 cfg = yaml.safe_load(open("config.yaml")); np.random.seed(cfg["seed"])
 R = load_returns(cfg); T, N = R.shape
@@ -41,3 +41,15 @@ print(table); table.to_csv("figures/backtest_table.csv")
 fig, ax = plt.subplots(figsize=(9, 4))
 (1 + rets).cumprod().plot(ax=ax, lw=1.2); ax.set(ylabel="Growth of $1", title=f"Walk-forward backtest, net of costs ({tag})")
 fig.tight_layout(); fig.savefig("figures/backtest.png", dpi=160)
+
+# Step: realized vs predicted volatility calibration
+vc = vol_calibration(R, cfg["estimation_window"], cfg["rebalance_every"])
+fig, ax = plt.subplots(figsize=(6, 6))
+markers = {"sample": "o", "ledoit_wolf": "^", "mp_denoised": "s"}
+for name, g in vc.groupby("estimator"):
+    ax.scatter(g["predicted_vol"], g["realized_vol"], s=22, alpha=.6, marker=markers.get(name, "o"), label=name)
+lim = float(pd.concat([vc["predicted_vol"], vc["realized_vol"]]).max()) * 1.05
+ax.plot([0, lim], [0, lim], "crimson", ls="--", lw=1, label="perfect calibration")
+ax.set(xlim=(0, lim), ylim=(0, lim), xlabel="Predicted annualized vol", ylabel="Realized annualized vol",
+       title=f"Volatility calibration by estimator ({tag})")
+ax.legend(); fig.tight_layout(); fig.savefig("figures/vol_calibration.png", dpi=160)

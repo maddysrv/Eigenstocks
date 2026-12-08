@@ -28,3 +28,20 @@ def walk_forward(R, window=252, rebalance=21, cost_bps=5.0):
     df = pd.DataFrame(rets, index=dates)
     table = pd.DataFrame({k: summarize(df[k], np.mean(turn[k])) for k in names}).T
     return df, table
+
+def vol_calibration(R, window=252, rebalance=21, ppy=252):
+    """At each rebalance, each covariance estimator's predicted portfolio vol
+    (sqrt(w'Sw), annualized) vs the realized vol of that portfolio's returns
+    over the following holding period. Uses only past data at each step."""
+    X = R.values; T, N = X.shape
+    rows = []
+    for t in range(window, T - rebalance + 1, rebalance):
+        W = X[t-window:t]; H = X[t:t+rebalance]
+        for name, f in estimators().items():
+            S = f(W)
+            w = min_var_long_only(S)
+            pred = np.sqrt(w @ S @ w) * np.sqrt(ppy)
+            realized = (H @ w).std(ddof=1) * np.sqrt(ppy)
+            rows.append({"date": R.index[t], "estimator": name,
+                         "predicted_vol": pred, "realized_vol": realized})
+    return pd.DataFrame(rows)
