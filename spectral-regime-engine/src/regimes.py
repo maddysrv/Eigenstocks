@@ -16,3 +16,13 @@ def stress_flag(series, q=0.90, min_hist=250):
     """Stress if today's value exceeds the q-quantile of its OWN PAST (expanding, shifted)."""
     thr = series.shift(1).expanding(min_periods=min_hist).quantile(q)
     return series > thr
+
+def eigenvector_stability(R, window=60):
+    """Per day: absolute cosine similarity between the top eigenvector of this window's
+    correlation matrix and the previous window's (sign-invariant; a stable market mode
+    stays near 1, a reshuffling of loadings drops toward 0). Uses only past data."""
+    X = np.asarray(R)
+    vecs = [eig_decomp(corr_matrix(X[t-window:t]))[1][:, 0] for t in range(window, len(X) + 1)]
+    sims = [np.nan] + [abs(np.dot(vecs[i-1], vecs[i])) for i in range(1, len(vecs))]
+    idx = R.index[window-1:] if hasattr(R, "index") else None
+    return pd.Series(sims, index=idx, name="eigvec_stability")

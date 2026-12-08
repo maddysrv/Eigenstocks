@@ -2,7 +2,7 @@ import yaml, numpy as np, pandas as pd, matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from src.data import load_returns, make_synthetic
 from src.spectral import *
-from src.regimes import rolling_indicators, stress_flag
+from src.regimes import rolling_indicators, stress_flag, eigenvector_stability
 from src.denoise import mp_edge
 from src.backtest import walk_forward, vol_calibration
 
@@ -21,16 +21,20 @@ ax.axhline(mp_edge(N, T), color="crimson", ls="--", label="Marchenko-Pastur uppe
 ax.set(xlabel="Eigenvalue rank", ylabel="Eigenvalue of correlation matrix", title=f"Scree plot ({tag})"); ax.legend()
 fig.tight_layout(); fig.savefig("figures/scree.png", dpi=160)
 
-# Step: rolling regime indicator
+# Step: rolling regime indicator + eigenvector stability
 ind = rolling_indicators(R, cfg["regime"]["short_window"])
 ind["stress"] = stress_flag(ind["absorption"], cfg["regime"]["stress_quantile"])
-fig, ax = plt.subplots(figsize=(9, 4)); ax.plot(ind.index, ind["absorption"], color="#3b6ea5", lw=1)
-ax.fill_between(ind.index, ind["absorption"].min(), ind["absorption"].max(), where=ind["stress"], color="crimson", alpha=.15, label="stress flag")
+stability = eigenvector_stability(R, cfg["regime"]["short_window"])
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
+ax1.plot(ind.index, ind["absorption"], color="#3b6ea5", lw=1)
+ax1.fill_between(ind.index, ind["absorption"].min(), ind["absorption"].max(), where=ind["stress"], color="crimson", alpha=.15, label="stress flag")
 if cfg["data"]["source"] == "synthetic":
     vm = make_synthetic(N, T, cfg["seed"])[1]
-    for s in np.where(np.diff(vm) > 0)[0]: ax.axvline(R.index[s+1], color="k", ls=":", lw=1)
-    ax.plot([], [], "k:", label="true injected stress start")
-ax.set(ylabel="Absorption ratio λ1/Σλ", title=f"Rolling 60-day regime indicator ({tag})"); ax.legend()
+    for s in np.where(np.diff(vm) > 0)[0]: ax1.axvline(R.index[s+1], color="k", ls=":", lw=1)
+    ax1.plot([], [], "k:", label="true injected stress start")
+ax1.set(ylabel="Absorption ratio λ1/Σλ", title=f"Rolling 60-day regime indicator ({tag})"); ax1.legend()
+ax2.plot(stability.index, stability.values, color="#3b6ea5", lw=1)
+ax2.set(ylabel="|cos sim| top eigenvector", ylim=(0, 1.02), title="Eigenvector stability (consecutive windows)")
 fig.tight_layout(); fig.savefig("figures/regime.png", dpi=160)
 print("share of days flagged stress:", round(float(ind["stress"].mean()), 3))
 
