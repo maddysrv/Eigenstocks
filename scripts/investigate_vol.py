@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from src.data import load_returns
 from src.spectral import corr_matrix, eig_decomp
 from src.denoise import eigenvalue_counts_rolling, mp_edge_market_mode_removed
-from src.backtest import walk_forward, estimators_extended
+from src.backtest import walk_forward, vol_calibration, estimators_extended
 
 root = pathlib.Path(__file__).resolve().parent.parent
 cfg = yaml.safe_load(open(root / "config.yaml")); np.random.seed(cfg["seed"])
@@ -36,3 +36,17 @@ pd.set_option("display.float_format", lambda x: f"{x:.4f}")
 rets, table = walk_forward(R, window, rebalance, cfg["cost_bps"], estimators_fn=estimators_extended)
 print("\nrealized annualized vol by variant:")
 print(table["ann_vol"].sort_values())
+
+# Step 4: predicted vs realized vol per estimator (all variants)
+vc = vol_calibration(R, window, rebalance, estimators_fn=estimators_extended)
+fig, ax = plt.subplots(figsize=(7, 7))
+markers = ["o", "s", "^", "v", "D", "P", "*", "X"]
+for i, (name, g) in enumerate(vc.groupby("estimator")):
+    ax.scatter(g["predicted_vol"], g["realized_vol"], s=22, alpha=.6,
+               marker=markers[i % len(markers)], label=name)
+lim = float(pd.concat([vc["predicted_vol"], vc["realized_vol"]]).max()) * 1.05
+ax.plot([0, lim], [0, lim], "crimson", ls="--", lw=1, label="perfect calibration")
+ax.set(xlim=(0, lim), ylim=(0, lim), xlabel="Predicted annualized vol", ylabel="Realized annualized vol",
+       title="Volatility calibration by estimator")
+ax.legend(fontsize=8); fig.tight_layout(); fig.savefig(root / "figures" / "vol_calibration.png", dpi=160)
+print("\nsaved figures/vol_calibration.png")
