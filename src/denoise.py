@@ -22,3 +22,13 @@ def denoised_cov(R, T=None):
     sd = R.std(0, ddof=1)
     Cd, k = denoise_corr(corr_matrix(R), T)
     return Cd * np.outer(sd, sd), k
+
+def eigenvalue_counts_rolling(R, window=252, rebalance=21):
+    """At each walk-forward rebalance (same windows walk_forward uses), count how many
+    eigenvalues of that window's correlation matrix exceed the Marchenko-Pastur edge."""
+    X = np.asarray(R); T, N = X.shape
+    counts = []
+    for t in range(window, T - rebalance + 1, rebalance):
+        lam, _ = eig_decomp(corr_matrix(X[t-window:t]))
+        counts.append(int((lam > mp_edge(N, window)).sum()))
+    return np.array(counts)
