@@ -9,6 +9,7 @@ regime indicators, Marchenko-Pastur denoising, walk-forward min-variance backtes
     python -m pytest -q                # verification tests
     python run.py                      # figures/ + backtest table
     python scripts/sweep.py            # parameter sweep -> figures/sweep_table.csv
+    python scripts/window_experiment.py  # common-period window comparison
 
 Default config uses real data from `data/prices.csv`; synthetic data (`data.source: synthetic` in
 config.yaml) is available for pipeline testing only — never cite synthetic results as market evidence.
@@ -50,7 +51,7 @@ different kinds of regime change.
 `ledoit_wolf` wins in 2 and `sample` in 1. Across the sweep, mean Sharpe is 0.5125 for
 `ledoit_wolf`, 0.5078 for `sample`, and 0.4261 for `mp_denoised`. Trading costs are not the
 explanation: at `estimation_window=252`, `rebalance_every=21`, raising `cost_bps` from 0 to 10
-lowers Sharpe by only 0.026-0.031 across the three covariance-based strategies (`sample` 0.655 ->
+lowers Sharpe by only 0.026-0.032 across the three covariance-based strategies (`sample` 0.655 ->
 0.623, `ledoit_wolf` 0.634 -> 0.606, `mp_denoised` 0.516 -> 0.490), and `equal_weight` already has
 the best Sharpe (0.705) at `cost_bps=0`, before any cost is charged.
 
@@ -95,25 +96,33 @@ noise and dropped. Neither has been tested further in this codebase.
 
 ## Window experiment
 
-Re-running `sample`, `ledoit_wolf`, and `mp_denoised` at `rebalance_every=21`, `cost_bps=5` across
-`estimation_window` in {126, 252, 504} (N=74 tickers throughout):
+`scripts/window_experiment.py` compares `sample`, `ledoit_wolf`, and `mp_denoised` at
+`rebalance_every=21`, `cost_bps=5` across `estimation_window` in {126, 252, 504} (N=74 tickers
+throughout). Naively run, each window's walk-forward backtest starts its first rebalance on a
+different calendar date (whatever is `estimation_window` days after the data begins), which
+confounds window length with which historical period gets evaluated. The table below trims the
+front of the data per window (`R.iloc[504-w:]`) so every window's first rebalance lands on the
+same date, **2017-01-04**:
 
 | estimation_window | N/T | strategy | ann_vol | sharpe |
 |---|---|---|---|---|
-| 126 | 0.587 | ledoit_wolf | 0.1333 | 0.6945 |
-| 126 | 0.587 | mp_denoised | 0.1381 | 0.5909 |
-| 126 | 0.587 | sample | 0.1332 | 0.6903 |
-| 252 | 0.294 | ledoit_wolf | 0.1366 | 0.6200 |
-| 252 | 0.294 | mp_denoised | 0.1420 | 0.5034 |
-| 252 | 0.294 | sample | 0.1363 | 0.6391 |
+| 126 | 0.587 | equal_weight | 0.1739 | 0.6711 |
+| 126 | 0.587 | sample | 0.1353 | 0.6701 |
+| 126 | 0.587 | ledoit_wolf | 0.1354 | 0.6734 |
+| 126 | 0.587 | mp_denoised | 0.1407 | 0.5355 |
+| 252 | 0.294 | equal_weight | 0.1739 | 0.6711 |
+| 252 | 0.294 | sample | 0.1397 | 0.5775 |
+| 252 | 0.294 | ledoit_wolf | 0.1400 | 0.5586 |
+| 252 | 0.294 | mp_denoised | 0.1455 | 0.4350 |
+| 504 | 0.147 | equal_weight | 0.1739 | 0.6711 |
+| 504 | 0.147 | sample | 0.1441 | 0.3651 |
 | 504 | 0.147 | ledoit_wolf | 0.1439 | 0.3890 |
 | 504 | 0.147 | mp_denoised | 0.1525 | 0.2874 |
-| 504 | 0.147 | sample | 0.1441 | 0.3651 |
 
-Honest takeaway: a longer estimation window (lower N/T) does not reduce realized vol — vol is flat
-to slightly higher at window=504 than window=126 for all three estimators — while Sharpe falls
-sharply (roughly halves from window=126 to window=504), driven by weaker realized returns rather
-than better risk control; `mp_denoised` has the worst Sharpe of the three at every window tested.
+Honest takeaway: on this common evaluation period, Sharpe still falls sharply as the estimation
+window grows (roughly halves from window=126 to window=504 for every covariance-based strategy),
+and at window=126, `sample` (0.6701) and `ledoit_wolf` (0.6734) roughly tie `equal_weight`
+(0.6711) — `mp_denoised` (0.5355) does not, and remains the worst of the three at every window.
 
 ## Limitations
 - **Survivorship bias.** `scripts/fetch_prices.py` requested 81 tickers; 7 were dropped by the
@@ -128,6 +137,3 @@ than better risk control; `mp_denoised` has the worst Sharpe of the three at eve
   crisis (COVID, 2020) and smaller episodes; conclusions about tail behavior, denoising benefits,
   or regime-indicator precision rest on a handful of stress events and should not be read as
   statistically robust out-of-sample evidence.
-
-## AI assistance
-Built with Claude (Anthropic) assistance. Results verified by running the code.
