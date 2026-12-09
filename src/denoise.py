@@ -51,6 +51,25 @@ def denoised_cov_market_mode_removed(R, T=None):
     Cd, k = denoise_corr_market_mode_removed(corr_matrix(R), T)
     return Cd * np.outer(sd, sd), k
 
+def denoise_corr_topk(C, k):
+    """Keep exactly the top k eigenvalues as signal, replace the rest with their mean
+    (trace preserved), rebuild, and rescale to unit diagonal."""
+    N = C.shape[0]
+    lam, Q = eig_decomp(C)
+    keep = np.zeros(N, dtype=bool); keep[:k] = True
+    lam2 = lam.copy()
+    if (~keep).any():
+        lam2[~keep] = lam[~keep].mean()
+    Cd = (Q * lam2) @ Q.T
+    d = np.sqrt(np.diag(Cd))
+    return Cd / np.outer(d, d)
+
+def denoised_cov_topk(R, k):
+    R = np.asarray(R)
+    sd = R.std(0, ddof=1)
+    Cd = denoise_corr_topk(corr_matrix(R), k)
+    return Cd * np.outer(sd, sd)
+
 def eigenvalue_counts_rolling(R, window=252, rebalance=21):
     """At each walk-forward rebalance (same windows walk_forward uses), count how many
     eigenvalues of that window's correlation matrix exceed the Marchenko-Pastur edge."""

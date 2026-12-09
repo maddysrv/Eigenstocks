@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 from src.data import load_returns
 from src.spectral import corr_matrix, eig_decomp
 from src.denoise import eigenvalue_counts_rolling, mp_edge_market_mode_removed
+from src.backtest import walk_forward, estimators_extended
 
 root = pathlib.Path(__file__).resolve().parent.parent
 cfg = yaml.safe_load(open(root / "config.yaml")); np.random.seed(cfg["seed"])
@@ -29,3 +30,9 @@ for t in range(window, T - rebalance + 1, rebalance):
 mm_counts = np.array(mm_counts)
 print(f"eigenvalues above market-mode-removed MP edge per rebalance: n={len(mm_counts)}, "
       f"mean={mm_counts.mean():.3f}, min={mm_counts.min()}, max={mm_counts.max()}")
+
+# Step 3: walk-forward backtest across all variants, compare realized (annualized) vol
+pd.set_option("display.float_format", lambda x: f"{x:.4f}")
+rets, table = walk_forward(R, window, rebalance, cfg["cost_bps"], estimators_fn=estimators_extended)
+print("\nrealized annualized vol by variant:")
+print(table["ann_vol"].sort_values())
