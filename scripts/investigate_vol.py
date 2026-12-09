@@ -50,3 +50,7 @@ ax.set(xlim=(0, lim), ylim=(0, lim), xlabel="Predicted annualized vol", ylabel="
        title="Volatility calibration by estimator")
 ax.legend(fontsize=8); fig.tight_layout(); fig.savefig(root / "figures" / "vol_calibration.png", dpi=160)
 print("\nsaved figures/vol_calibration.png")
+
+# Step 5: full table of realized vol, Sharpe, and max drawdown for all variants
+print("\nfull variant comparison:")
+print(table[["ann_vol", "sharpe", "max_drawdown"]].sort_values("ann_vol"))
