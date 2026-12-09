@@ -6,7 +6,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import yaml, numpy as np, pandas as pd, matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from src.data import load_returns
-from src.denoise import eigenvalue_counts_rolling
+from src.spectral import corr_matrix, eig_decomp
+from src.denoise import eigenvalue_counts_rolling, mp_edge_market_mode_removed
 
 root = pathlib.Path(__file__).resolve().parent.parent
 cfg = yaml.safe_load(open(root / "config.yaml")); np.random.seed(cfg["seed"])
@@ -17,3 +18,14 @@ window, rebalance = cfg["estimation_window"], cfg["rebalance_every"]
 counts = eigenvalue_counts_rolling(R, window, rebalance)
 print(f"eigenvalues above MP edge per rebalance: n={len(counts)}, "
       f"mean={counts.mean():.3f}, min={counts.min()}, max={counts.max()}")
+
+# Step 2: eigenvalues above the market-mode-removed MP edge at each rebalance
+X = R.values; T, N = X.shape
+mm_counts = []
+for t in range(window, T - rebalance + 1, rebalance):
+    lam, _ = eig_decomp(corr_matrix(X[t-window:t]))
+    edge = mp_edge_market_mode_removed(lam, window)
+    mm_counts.append(1 + int((lam[1:] > edge).sum()))  # market mode always kept
+mm_counts = np.array(mm_counts)
+print(f"eigenvalues above market-mode-removed MP edge per rebalance: n={len(mm_counts)}, "
+      f"mean={mm_counts.mean():.3f}, min={mm_counts.min()}, max={mm_counts.max()}")
